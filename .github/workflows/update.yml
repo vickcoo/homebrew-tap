@@ -1,0 +1,27 @@
+name: Update skillc
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-skillc
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check stable release and update checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/vickcoo/skillc/releases/latest > release.json
+          curl -fsSL https://github.com/vickcoo/skillc/releases/latest/download/checksums.txt -o checksums.txt
+          python3 .github/update.py < release.json
+          ruby -c Formula/skillc.rb
+          if git diff --quiet -- Formula/skillc.rb; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula/skillc.rb
+          git commit -m "chore(skillc): update to $(jq -r .tag_name release.json)"
+          git push origin HEAD:main
